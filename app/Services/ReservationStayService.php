@@ -11,8 +11,9 @@ use Illuminate\Validation\ValidationException;
 class ReservationStayService
 {
     public function __construct(
-        protected AuditLogService $auditLogService
-    ) {}
+        private AuditLogService $auditLogService
+    ) {
+    }
 
     public function checkIn(int $reservationId, User $staff): Reservation
     {
@@ -35,13 +36,13 @@ class ReservationStayService
 
             if ($today < $checkInDate) {
                 throw ValidationException::withMessages([
-                    'check_in' => 'Check-in is not allowed before the scheduled check-in date.',
+                    'check_in' => 'Check-in is only allowed on or after the scheduled check-in date.',
                 ]);
             }
 
             if ($today >= $checkOutDate) {
                 throw ValidationException::withMessages([
-                    'check_in' => 'The scheduled check-out date has already arrived. Check-in is no longer allowed.',
+                    'check_in' => 'Check-in is no longer allowed on or after the scheduled check-out date.',
                 ]);
             }
 
@@ -51,26 +52,21 @@ class ReservationStayService
 
             if ($room->status !== 'available') {
                 throw ValidationException::withMessages([
-                    'room' => 'This room is not available for check-in.',
+                    'room' => 'The room must be available before check-in.',
                 ]);
             }
 
-            $hasOtherOverlappingReservation = $room->reservations()
+            $hasConflictingReservation = Reservation::query()
+                ->where('room_id', $reservation->room_id)
                 ->where('id', '!=', $reservation->id)
-                ->whereIn('status', [
-                    'pending',
-                    'approved',
-                    'confirmed',
-                    'checked_in',
-                    'cancellation_requested',
-                ])
+                ->whereIn('status', ['confirmed', 'checked_in'])
                 ->whereDate('check_in', '<', $checkOutDate)
                 ->whereDate('check_out', '>', $checkInDate)
                 ->exists();
 
-            if ($hasOtherOverlappingReservation) {
+            if ($hasConflictingReservation) {
                 throw ValidationException::withMessages([
-                    'room' => 'Another active reservation overlaps with this stay.',
+                    'room' => 'The room has another conflicting reservation.',
                 ]);
             }
 
@@ -113,9 +109,12 @@ class ReservationStayService
                 ->lockForUpdate()
                 ->findOrFail($reservationId);
 
-            if ($reservation->status !== 'checked_in') {
+            $wasCheckedIn = $reservation->status === 'checked_in';
+            $wasMissedCheckIn = $reservation->status === 'confirmed';
+
+            if (! $wasCheckedIn && ! $wasMissedCheckIn) {
                 throw ValidationException::withMessages([
-                    'reservation' => 'Only checked-in reservations can be checked out.',
+                    'reservation' => 'Only checked-in or overdue confirmed reservations can be checked out.',
                 ]);
             }
 
@@ -132,21 +131,26 @@ class ReservationStayService
                 ->lockForUpdate()
                 ->findOrFail($reservation->room_id);
 
-            if ($room->status !== 'occupied') {
+            if ($wasCheckedIn && $room->status !== 'occupied') {
                 throw ValidationException::withMessages([
                     'room' => 'The room must be occupied before check-out.',
                 ]);
             }
 
             $oldStatus = $reservation->status;
+            $oldRoomStatus = $room->status;
 
             $reservation->update([
                 'status' => 'checked_out',
             ]);
 
-            $room->update([
-                'status' => 'needs_cleaning',
-            ]);
+            // Only update the room if this reservation was actually checked in.
+            // A missed check-in must not affect a room possibly used by another guest.
+            if ($wasCheckedIn) {
+                $room->update([
+                    'status' => 'needs_cleaning',
+                ]);
+            }
 
             $this->auditLogService->record(
                 $staff,
@@ -156,11 +160,11 @@ class ReservationStayService
                 'Guest checked out for reservation ' . $reservation->booking_reference,
                 [
                     'reservation_status' => $oldStatus,
-                    'room_status' => 'occupied',
+                    'room_status' => $oldRoomStatus,
                 ],
                 [
                     'reservation_status' => 'checked_out',
-                    'room_status' => 'needs_cleaning',
+                    'room_status' => $room->fresh()->status,
                 ]
             );
 
@@ -168,11 +172,11 @@ class ReservationStayService
         }, 3);
     }
 
-    private function authorizeStaff(User $staff): void
+    private function authorizeStaff(User $user): void
     {
-        if (!in_array($staff->role, ['staff', 'admin'], true)) {
+        if (! in_array($user->role, ['staff', 'admin'], true)) {
             throw ValidationException::withMessages([
-                'authorization' => 'Only Staff or Admin can process check-in and check-out.',
+                'authorization' => 'Only staff or administrators can process guest stays.',
             ]);
         }
     }

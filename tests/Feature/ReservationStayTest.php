@@ -136,13 +136,50 @@ class ReservationStayTest extends TestCase
         ]);
     }
 
-    public function test_reservation_not_checked_in_cannot_be_checked_out(): void
+    public function test_confirmed_reservation_can_be_checked_out_after_scheduled_stay(): void
     {
         Carbon::setTestNow('2026-12-03 10:00:00');
 
         $staff = $this->createStaff();
         $room = $this->createRoom();
         $reservation = $this->createReservation($room, 'confirmed');
+
+        app(ReservationStayService::class)
+            ->checkOut($reservation->id, $staff);
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => 'checked_out',
+        ]);
+
+        // A missed check-in must not change the room status.
+        $this->assertDatabaseHas('rooms', [
+            'id' => $room->id,
+            'status' => 'available',
+        ]);
+    }
+
+    public function test_confirmed_reservation_cannot_be_checked_out_before_checkout_date(): void
+    {
+        Carbon::setTestNow('2026-12-02 10:00:00');
+
+        $staff = $this->createStaff();
+        $room = $this->createRoom();
+        $reservation = $this->createReservation($room, 'confirmed');
+
+        $this->expectException(ValidationException::class);
+
+        app(ReservationStayService::class)
+            ->checkOut($reservation->id, $staff);
+    }
+
+    public function test_other_reservation_status_cannot_be_checked_out(): void
+    {
+        Carbon::setTestNow('2026-12-03 10:00:00');
+
+        $staff = $this->createStaff();
+        $room = $this->createRoom();
+        $reservation = $this->createReservation($room, 'approved');
 
         $this->expectException(ValidationException::class);
 

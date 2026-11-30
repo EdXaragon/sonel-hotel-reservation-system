@@ -97,6 +97,7 @@
                                             <p class="text-xs font-bold uppercase tracking-wider text-blue-800">
                                                 Guest Cancellation Reason
                                             </p>
+
                                             <p class="mt-2 text-sm text-blue-950">
                                                 {{ $cancellation->reason }}
                                             </p>
@@ -359,14 +360,25 @@
                                                     </form>
 
                                                 @elseif ($reservation->status === 'confirmed')
-                                                    <form method="POST"
-                                                          action="{{ route('staff.reservations.check-in', $reservation->id) }}">
-                                                        @csrf
-                                                        <button type="submit"
-                                                                class="w-full rounded-xl bg-blue-950 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-blue-900">
-                                                            Check In
-                                                        </button>
-                                                    </form>
+                                                    @if (now('Asia/Manila')->toDateString() >= $reservation->check_out->toDateString())
+                                                        <form method="POST"
+                                                              action="{{ route('staff.reservations.check-out', $reservation->id) }}">
+                                                            @csrf
+                                                            <button type="submit"
+                                                                    class="w-full rounded-xl bg-amber-400 px-3 py-2.5 text-xs font-bold text-blue-950 transition hover:bg-amber-300">
+                                                                Check Out
+                                                            </button>
+                                                        </form>
+                                                    @else
+                                                        <form method="POST"
+                                                              action="{{ route('staff.reservations.check-in', $reservation->id) }}">
+                                                            @csrf
+                                                            <button type="submit"
+                                                                    class="w-full rounded-xl bg-blue-950 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-blue-900">
+                                                                Check In
+                                                            </button>
+                                                        </form>
+                                                    @endif
 
                                                 @elseif ($reservation->status === 'checked_in')
                                                     <form method="POST"
