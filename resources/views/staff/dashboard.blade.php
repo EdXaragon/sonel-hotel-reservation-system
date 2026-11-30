@@ -34,7 +34,7 @@
                     </p>
                 </div>
 
-                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
 
                     {{-- Total Reservations --}}
                     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -93,6 +93,21 @@
 
                         <p class="mt-2 text-xs text-slate-400">
                             Completed stays
+                        </p>
+                    </div>
+
+                    {{-- Pending Payments --}}
+                    <div class="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">
+                            Pending Payments
+                        </p>
+
+                        <h3 class="mt-3 text-3xl font-bold text-amber-600">
+                            {{ $pendingPayments }}
+                        </h3>
+
+                        <p class="mt-2 text-xs text-slate-400">
+                            Awaiting payment verification
                         </p>
                     </div>
 
@@ -164,7 +179,7 @@
                         </p>
 
                         <span class="mt-5 inline-block font-semibold text-amber-600">
-                            Manage Reservations →
+                            Manage Reservations &rarr;
                         </span>
                     </a>
 
@@ -183,7 +198,7 @@
                         </p>
 
                         <span class="mt-5 inline-block font-semibold text-amber-600">
-                            Manage Payments →
+                            Manage Payments &rarr;
                         </span>
                     </a>
 
@@ -208,7 +223,7 @@
                         </p>
 
                         <span class="mt-5 inline-block font-semibold text-amber-600">
-                            Manage Room Cleaning →
+                            Manage Room Cleaning &rarr;
                         </span>
                     </a>
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\Room;
 use Illuminate\Contracts\View\View;
@@ -22,6 +23,9 @@ class DashboardController extends Controller
         $checkedOutReservations = Reservation::where('status', 'checked_out')
             ->count();
 
+        $pendingPayments = Payment::where('status', 'pending')
+            ->count();
+
         $roomsNeedingCleaning = Room::where('status', 'needs_cleaning')
             ->count();
 
@@ -30,6 +34,7 @@ class DashboardController extends Controller
             'pendingReservations',
             'checkedInReservations',
             'checkedOutReservations',
+            'pendingPayments',
             'roomsNeedingCleaning'
         ));
     }
